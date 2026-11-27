@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>タップ de ふりがな v1.1.0</title>
+<title>タップ de ふりがな v1.1.1</title>
 <style>
   :root {
     color-scheme: light;
@@ -181,7 +181,7 @@
 <header>
   <div class="hd-top">
     <h1>タップ de ふりがな</h1>
-    <span>住所の読み Ver.1.1.0 テスト版</span>
+    <span>住所の読み Ver.1.1.1 テスト版</span>
     <span id="readyMark" hidden>・準備OK</span>
   </div>
   <div class="hd-actions">
@@ -816,19 +816,30 @@
     if (hist.length && confirm('履歴をすべて消します。よろしいですか？')) { hist = []; saveHist(); renderHist(); }
   });
 
-  // ---------- ライト／ダーク ----------
+  // ---------- ライト／ダーク（インク滴アニメーションと同期） ----------
+  let isThemeAnimating = false;
   function applyTheme(t, save) {
     document.documentElement.setAttribute('data-theme', t);
-    // 今のモードの印を出す（ライト＝太陽、ダーク＝月）。SVGにはhiddenプロパティがないので属性で切り替える
     el.themeBtn.setAttribute('aria-label', t === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え');
+    el.themeBtn.title = t === 'dark' ? 'ライトモードに切り替え' : 'ダークモードに切り替え';
     if (save) { try { localStorage.setItem('tapdefurigana.theme', t); } catch (e) { /* 保存できなくても切り替えは有効 */ } }
   }
   el.themeBtn.addEventListener('click', () => {
-    el.themeBtn.classList.remove('is-dropping');
-    void el.themeBtn.offsetWidth;
+    if (isThemeAnimating) return;
+    isThemeAnimating = true;
     el.themeBtn.classList.add('is-dropping');
-    setTimeout(() => el.themeBtn.classList.remove('is-dropping'), 910);
-    applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+
+    // 滴が落下してから、darklight.htmlと同じ約380ms地点で色を切り替える
+    setTimeout(() => {
+      const nextTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(nextTheme, true);
+    }, 380);
+
+    // 0.90秒のアニメーション完了後に、次の操作を受け付ける
+    setTimeout(() => {
+      el.themeBtn.classList.remove('is-dropping');
+      isThemeAnimating = false;
+    }, 910);
   });
   applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
 
