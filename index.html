@@ -26,22 +26,29 @@
   .hd-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 18px; letter-spacing: .04em; }
   .hd-top span { font-size: 12px; opacity: .75; }
-  .hd-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .hd-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    margin-top: 6px;
+  }
   .hist-btn {
-    appearance: none; min-height: 40px; padding: 0 16px; border-radius: 20px; cursor: pointer;
-    border: 1px solid rgba(255, 255, 255, .7); background: transparent; color: #fff; font: inherit; font-size: 14px;
+    appearance: none; min-height: 20px; height: 20px; padding: 0 8px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, .7); background: transparent; color: #fff; font: inherit; font-size: 11px;
   }
   .hist-btn:active { background: rgba(255, 255, 255, .18); }
-  .hist-btn.icon { padding: 0 12px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
-  .hist-btn b { background: var(--amber); color: var(--ink); border-radius: 10px; padding: 0 8px; margin-left: 6px; font-size: 12px; }
+  .hist-btn.icon { padding: 0; min-width: 20px; width: 20px; display: inline-flex; align-items: center; justify-content: center; }
+  .hist-btn b { background: var(--amber); color: var(--ink); border-radius: 8px; padding: 0 4px; margin-left: 3px; font-size: 9px; }
   .hist-btn:focus-visible, .dr-close:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   .ink-theme-btn {
-    width: 40px;
-    min-width: 40px;
-    height: 40px;
-    min-height: 40px;
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    min-height: 20px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 5px;
     border-color: #18181b;
     background-color: #fff;
     color: #18181b;
@@ -53,7 +60,7 @@
     color: #f4f4f5;
   }
   :root[data-theme="dark"] .ink-theme-btn:hover { border-color: #f4f4f5; background-color: #000; }
-  .ink-drop-svg { width: 18px; height: 24px; overflow: visible; }
+  .ink-drop-svg { width: 10px; height: 14px; overflow: visible; }
   .ink-drop-path {
     fill: currentColor;
     transform-origin: 50% 4%;
