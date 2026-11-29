@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>タップ de ふりがな v1.1.1</title>
+<title>タップ de ふりがな v1.1.2</title>
 <style>
   :root {
     color-scheme: light;
@@ -181,7 +181,7 @@
 <header>
   <div class="hd-top">
     <h1>タップ de ふりがな</h1>
-    <span>住所の読み Ver.1.1.1 テスト版</span>
+    <span>住所の読み Ver.1.1.2 テスト版</span>
     <span id="readyMark" hidden>・準備OK</span>
   </div>
   <div class="hd-actions">
@@ -359,7 +359,20 @@
   const IDLE_PRELOAD_MS = 120000; // 先読みしたエンジンが使われないとき、手放すまでの時間
   let idleTimer = null;
 
-  async function ensureEngine(quiet) {
+  // OCRの初期化・解放・認識を1本の待ち行列で直列化する。
+  // 撮影前のreleaseが完了する前に、撮影後のinitが始まる競合を防ぐ。
+  let ocrQueue = Promise.resolve();
+  function queueOCR(task) {
+    const result = ocrQueue.then(task, task);
+    ocrQueue = result.catch(() => {});
+    return result;
+  }
+  function releaseOCR() {
+    return queueOCR(async () => {
+      if (OCR.isLoaded()) await OCR.release();
+    });
+  }
+  async function initializeEngine(quiet) {
     if (OCR.isLoaded()) return;
     const t0 = performance.now();
     if (!quiet) { setStatus('OCRエンジンを準備中…'); await nextPaint(); }
@@ -369,6 +382,15 @@
     });
     metrics.ocrInit = performance.now() - t0;
     checkCache().then(renderMetrics);
+  }
+  function ensureEngine(quiet) {
+    return queueOCR(() => initializeEngine(quiet));
+  }
+  function recognizeOCR(work, options, onProgress) {
+    return queueOCR(async () => {
+      await initializeEngine(false);
+      return OCR.recognize(work, options, onProgress);
+    });
   }
   // OCRの大きなファイルが、端末（ブラウザ）に保存済みかを調べる。保存済みなら、起動のたびの通信は発生しない
   async function checkCache() {
@@ -381,7 +403,7 @@
   }
   function scheduleRelease(ms) {
     clearTimeout(idleTimer);
-    if (ms > 0) idleTimer = setTimeout(() => { if (!S.busy) OCR.release().then(renderMetrics, () => {}); }, ms);
+    if (ms > 0) idleTimer = setTimeout(() => { if (!S.busy) releaseOCR().then(renderMetrics, () => {}); }, ms);
   }
   const keepMs = () => parseInt(el.keepMode.value, 10) || 0;
 
@@ -451,13 +473,13 @@
     setTimeout(clearPending, 4000); // 写真が届かずに戻った（撮影をやめた）場合は、印を消す
     if (!S.busy && OCR.isLoaded() && away > Math.max(keepMs(), IDLE_PRELOAD_MS)) {
       clearTimeout(idleTimer);
-      OCR.release().then(renderMetrics, () => {}); // 次の撮影のとき、新しく起動し直す
+      releaseOCR().then(renderMetrics, () => {}); // 次の撮影のとき、新しく起動し直す
     }
   });
   el.retryBtn.addEventListener('click', async () => {
     el.retryBtn.hidden = true;
     setStatus('準備し直しています…');
-    try { await OCR.release(); } catch (e) { /* 無視 */ }
+    try { await releaseOCR(); } catch (e) { /* 無視 */ }
     await prepare();
     el.prefCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -642,7 +664,7 @@
   // カメラやギャラリーを開くと、このページは裏に回る。重いOCRエンジンを抱えたままだと、ブラウザに閉じられやすい
   function releaseBeforePicker() {
     try { sessionStorage.setItem('tdf.pending', String(Date.now())); } catch (e) { /* 無視 */ }
-    if (keepMs() === 0) { clearTimeout(idleTimer); OCR.release().then(renderMetrics, () => {}); }
+    if (keepMs() === 0) { clearTimeout(idleTimer); releaseOCR().then(renderMetrics, () => {}); }
   }
   el.camBtn.addEventListener('click', () => { el.camIn.click(); releaseBeforePicker(); });
   el.galBtn.addEventListener('click', () => { el.galIn.click(); releaseBeforePicker(); });
@@ -694,17 +716,16 @@
       el.photoCard.scrollIntoView({ behavior: 'smooth', block: 'start' }); // 撮影した写真の位置へ
       metrics.image = performance.now() - tImg;
 
-      await ensureEngine(false); // 手放してあれば、ここで起動する
       setStatus('文字を解析中… 0%');
       await nextPaint();
       const tOcr = performance.now();
-      const lines = await OCR.recognize(work, { psm: el.psm.value, normalize: el.normalize.checked }, (m) => {
+      const lines = await recognizeOCR(work, { psm: el.psm.value, normalize: el.normalize.checked }, (m) => {
         if (m.status === 'recognizing text') setStatus('文字を解析中… ' + Math.round((m.progress || 0) * 100) + '%');
       });
       metrics.ocr = performance.now() - tOcr;
       metrics.photos++;
       // 読み取りが終わったら、エンジンを手放す（設定で、しばらく保持することもできる）
-      if (keepMs() === 0) OCR.release().then(renderMetrics, () => {}); else scheduleRelease(keepMs());
+      if (keepMs() === 0) releaseOCR().then(renderMetrics, () => {}); else scheduleRelease(keepMs());
 
       const raw = lines.map((l) => l.text).join('');
       S.text = Address.normalizeText(raw);
@@ -732,7 +753,7 @@
       console.error(e);
       metrics.lastError = (e && (e.message || e.name)) ? String(e.message || e.name) : String(e);
       setStatus('処理に失敗しました: ' + metrics.lastError + '。自動で整理しています。少し待って、もう一度撮影してください。', true);
-      OCR.release().catch(() => {});
+      releaseOCR().catch(() => {});
       el.retryBtn.hidden = false; // 失敗した場所に、やり直しの入口を出す
     } finally {
       if (work) { work.width = work.height = 0; } // 作業用の画像を手放す
@@ -850,7 +871,7 @@
     el.thumb.width = el.thumb.height = 1;
     const had = OCR.isLoaded();
     try {
-      await OCR.release();
+      await releaseOCR();
       setStatus(had ? 'OCRエンジンを手放しました。' : 'OCRエンジンは、すでに手放してあります。このボタンで減らせるメモリは、ほかにありません。');
     }
     catch (e) { setStatus('整理に失敗しました。ページを再読み込みしてください。', true); }
