@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>タップ de ふりがな v1.1.2</title>
+<title>タップ de ふりがな v1.1.3</title>
 <style>
   :root {
     color-scheme: light;
@@ -181,7 +181,7 @@
 <header>
   <div class="hd-top">
     <h1>タップ de ふりがな</h1>
-    <span>住所の読み Ver.1.1.2 テスト版</span>
+    <span>住所の読み Ver.1.1.3 テスト版</span>
     <span id="readyMark" hidden>・準備OK</span>
   </div>
   <div class="hd-actions">
@@ -451,8 +451,8 @@
           : '準備ができました。都道府県を選ぶか、住所を撮影してください。');
       pickerLost = false;
       reloaded = false;
-      // 最初の1枚を速くするため、OCRエンジンを裏で先読みする（使われなければ手放す）
-      ensureEngine(true).then(() => { scheduleRelease(IDLE_PRELOAD_MS); renderMetrics(); }, () => {});
+      // OCRエンジンは起動時に先読みしない。
+      // 撮影後に必要になった時点でだけ初期化し、release()との競合を避ける。
     } catch (e) {
       console.error(e);
       el.loadMsg.textContent = '準備に失敗しました: ' + (e && e.message ? e.message : e);
